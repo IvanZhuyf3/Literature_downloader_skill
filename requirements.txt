@@ -1,0 +1,6 @@
+# Paper-at-Home 依赖（全部 global install）
+requests>=2.31           # HTTP 请求（DOI 解析）
+pyyaml>=6.0              # YAML 配置读取
+rich>=13.0               # CLI 美化输出
+playwright>=1.40.0       # CDP 连接浏览器
+pyautogui>=0.9.54        # OS 级真实鼠标/键盘操作

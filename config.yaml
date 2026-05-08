@@ -1,0 +1,48 @@
+# Paper-at-Home 配置文件
+
+chrome:
+  # Supports any Chromium browser (Chrome, Edge, Brave, etc.)
+  cdp_url: "http://127.0.0.1:9222"
+  chrome_path: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+  user_data_dir: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data"
+  # 启动后先打开此页面"暖场"，模拟正常浏览
+  warmup_url: "https://en.wikipedia.org/wiki/Special:Random"
+
+download:
+  temp_dir: "C:\\Users\\IvanZhuyf\\Downloads\\temp"
+  # 单次下载超时（秒）
+  timeout: 120
+
+# 速率控制 — 稳定性优先
+rate:
+  # 论文间延迟范围（秒），均匀分布
+  min_delay: 60
+  max_delay: 180
+  # 单session最大下载篇数，超过后提醒重启浏览器
+  session_limit: 20
+  # 页面加载后模拟阅读时间（秒）
+  reading_time_min: 15
+  reading_time_max: 45
+  # 点击前额外等待（秒）
+  pre_click_delay_min: 5
+  pre_click_delay_max: 15
+
+# 调试
+debug:
+  enabled: true
+  screenshot_dir: "./debug_screenshots"
+  # 失败时自动截图
+  screenshot_on_failure: true
+
+# 出版商特殊选择器（可在不修改代码的情况下调整）
+publishers:
+  acs:
+    # ACS Publications (pubs.acs.org)
+    url_patterns:
+      - "pubs.acs.org"
+    download_selectors:
+      - "a[title='PDF']"           # 顶栏PDF链接
+      - "a.pdf-link"               # PDF链接class
+      - "a:has-text('PDF')"        # 文本匹配
+      - "a[href*='/doi/pdf/']"     # URL中包含/doi/pdf/
+    post_click_wait: 5
