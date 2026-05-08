@@ -1,83 +1,74 @@
 ---
 name: paper-at-home
-description: Download academic paper PDFs by URL or DOI. Use when the user wants to download a research paper, fetch a PDF from a publisher site, or batch download papers. Supports 22 publishers including ACS, Nature, Springer, Elsevier, IEEE, Science, Wiley, APS, and more. Triggers include "download this paper", "get PDF", "fetch paper", "download article", or providing a DOI/publisher URL.
+description: Download academic paper PDFs by URL or DOI. Use when the user wants to download a research paper, fetch a PDF from a publisher site, or batch download papers. Triggers include "download this paper", "get PDF", "fetch paper", "download article", or providing a DOI/publisher URL. 下载论文、获取PDF、抓取论文、批量下载论文时也应触发。
 allowed-tools: Bash(uv:*), Bash(python:*)
 hidden: true
 ---
 
-# Paper-at-Home
+# 规则
 
-学术论文自动下载工具。通过 Playwright CDP 连接用户已登录的 Chromium 浏览器，自动下载学术论文 PDF。
+- 把当前 `SKILL.md` 所在目录视为 `<skill-base>`。所有本地资源（`references/`、`publisher/`、`config.yaml`）从这里解析，不依赖调用方工作目录。
+- Chromium 必须已启动（`--remote-debugging-port=9222`），且已登录机构账号。如果未启动，先提醒用户运行 `<skill-base>/start_browser.bat`，不要继续。
+- Elsevier 论文额外依赖 Foxit Reader（Print to PDF 虚拟打印机），下载 Elsevier 前确认已安装。
+- Python 依赖：`playwright`, `pyautogui`, `requests`, `pyyaml`, `rich`。首次使用运行 `<skill-base>/setup.bat`。
+- 所有下载命令都通过 `python "<skill-base>/main.py"` 执行。Windows 环境下用 `py -3` 或 `python`。
+- 执行下载命令时，设置 `PYTHONIOENCODING=utf-8` 避免 Windows GBK 编码问题。
+- 支持的出版商由 `<skill-base>/url_parser.py` 的 `PUBLISHER_PATTERNS` 自动匹配。如果 URL 匹配不到任何出版商，提示用户该出版商尚未支持，并询问是否需要添加（走 Step 2c）。
+- 下载失败时，不要盲目重试。先根据错误信息判断是运行时问题还是出版商适配器问题，再决定走排查路径还是添加路径。
 
-## 前置条件
+# 工作流程
 
-- Chromium 浏览器已启动（`--remote-debugging-port=9222`），已登录机构账号
-- Foxit Reader（Print to PDF 虚拟打印机）已安装（Elsevier 需要）
-- Python 依赖已安装：`playwright`, `pyautogui`, `requests`, `pyyaml`, `rich`
+## Step 1：判定任务类型
 
-## 使用
+根据用户请求判断走哪条路径：
 
-```bash
-# 下载单篇
-python main.py "https://www.sciencedirect.com/science/article/pii/S0092867426003958"
+| 用户意图 | 路径 |
+|---------|------|
+| 下载论文（提供 URL/DOI）、批量下载 | Step 2a：执行下载 |
+| 下载失败、报错、找不到按钮 | Step 2b：排查修复 |
+| 支持新出版商、URL 不认识 | Step 2c：添加出版商 |
 
-# 用 DOI
-python main.py "10.1021/acs.jmedchem.4c01234"
+如果意图不明确（如"这个怎么下载不了"），优先走排查路径，不要直接重跑下载。
 
-# 批量下载
-python main.py --input urls.txt
+## Step 2a：执行下载
 
-# 指定输出目录
-python main.py "URL" --output ./papers/
-```
+1. **单篇下载**：
+   ```bash
+   set PYTHONIOENCODING=utf-8 && python "<skill-base>/main.py" "URL或DOI"
+   ```
+2. **批量下载**：先准备 URL 列表文件（每行一个 URL 或 DOI），然后：
+   ```bash
+   set PYTHONIOENCODING=utf-8 && python "<skill-base>/main.py" --input urls.txt
+   ```
+3. **指定输出目录**：加 `--output <目录>`。
+4. **调试模式**：加 `--debug` 查看详细日志。
+5. 下载完成后确认：文件存在、大小 > 100KB、是有效 PDF（`%PDF` 头）。
 
-## 支持的出版商
+## Step 2b：排查修复
 
-| 出版商 | URL 模式 | 下载方式 |
-|--------|---------|---------|
-| ACS Publications | `pubs.acs.org` | fetch() 直链 |
-| Optica Publishing | `opg.optica.org` | JS 挑战 + 直链构造 |
-| AAAS / Science / SPJ | `science.org` (含 spj.science.org) | fetch() 直链 |
-| Nature (NPG) | `nature.com` | fetch() 直链 |
-| Springer | `link.springer.com` | fetch() 直链 |
-| AIP | `pubs.aip.org` | CDN 跨域 fetch |
-| Elsevier / ScienceDirect | `sciencedirect.com` | Ctrl+P 打印 |
-| PNAS | `pnas.org` | fetch() 直链 |
-| Wiley Online Library | `onlinelibrary.wiley.com` | epdf 页 pdfdirect 直链 |
-| APS (Physical Review) | `journals.aps.org` | fetch() 直链 |
-| Taylor & Francis | `tandfonline.com` | fetch() 直链 |
-| RSC | `pubs.rsc.org` | fetch() 直链 |
-| IOP (IOPscience) | `iopscience.iop.org` | fetch() 直链 |
-| Annual Reviews | `annualreviews.org` | URL 构造 + fetch() 直链 |
-| MDPI | `mdpi.com` | fetch() 直链 |
-| Frontiers | `frontiersin.org` | fetch() 直链 |
-| eLife | `elifesciences.org` | CDN 直链构造 + fetch() |
-| Royal Society | `royalsocietypublishing.org` | Silverchair CDN 跨域 fetch |
-| BMJ | `*.bmj.com` | fetch() 直链 |
-| IEEE Xplore | `ieeexplore.ieee.org` | getPDF.jsp 构造 + fetch() |
-| SPIE | `spiedigitallibrary.org` | citation_pdf_url + fetch() 直链 |
+1. 先用 `--debug` 重跑一次，确认失败阶段：
+   ```bash
+   set PYTHONIOENCODING=utf-8 && python "<skill-base>/main.py" "<失败URL>" --no-warmup --debug
+   ```
+2. 根据错误阶段判断：
+   - 运行时错误（超时、导航失败）→ 检查 Chrome 是否启动、网络是否正常
+   - 出版商页面结构变化（找不到下载按钮、fetch 返回 HTML）→ 读 `<skill-base>/references/maintain.md` 流程 A
+3. 深度调试需要理解代码机制时，读 `<skill-base>/references/architecture.md`。
+4. 某个具体 publisher 出 bug 时，读 `<skill-base>/publisher/<name>.py` 顶部 docstring。
 
-## 故障处理
+## Step 2c：添加新出版商
 
-如果下载失败，按以下层次排查：
+1. 读 `<skill-base>/references/maintain.md` **流程 B**，按完整流程执行。
+2. 核心原则：**必须用 Playwright CDP 探测页面**，不能只靠手动 DevTools，因为 bot detection 会改变 DOM。
+3. 探测结果判断下载类型（简单型 / 多页型 / 跨域 CDN 型 / 打印型），选对应适配器模板。
+4. 创建适配器后，在 `<skill-base>/main.py` 注册、在 `<skill-base>/url_parser.py` 添加 URL 模式。
+5. 用真实 Chrome 测试：出版商识别、页面加载、metadata 提取、PDF 下载成功。
+6. 更新文档：`publisher/<name>.py` docstring、`references/architecture.md` 出版商详解。
 
-1. **运行时错误**（超时、导航失败）→ 检查 Chrome 是否已启动、网络是否正常
-2. **出版商页面结构变化**（找不到下载按钮）→ 阅读 `MAINTAIN.md` 中的修复流程
-3. **需要添加新出版商** → 阅读 `MAINTAIN.md` 中的添加流程
+# 索引
 
-## 文档层次
-
-| 文件 | 读的时机 | 内容 |
-|------|---------|------|
-| `SKILL.md`（本文件） | 每次调用 | 用法、支持的出版商、故障入口 |
-| `MAINTAIN.md` | 需要添加/修复 publisher 时 | 维护流程模板 |
-| `ARCHITECTURE.md` | 需要理解代码结构或深度调试时 | 架构、核心机制、适配器详解 |
-| `publisher/*.py` docstring | 某个具体 publisher 出 bug 时 | 选择器、特殊处理、踩坑记录 |
-
-## 配置
-
-编辑 `config.yaml`：
-- Chromium 路径、CDP 端口
-- 下载临时目录
-- 延迟参数（模拟阅读时间、论文间延迟）
-- Session 限制（默认 20 篇）
+- 上下文恢复时先确认当前在哪个 Step（2a / 2b / 2c），再读对应材料。
+- 维护流程（修复 + 添加出版商）：`<skill-base>/references/maintain.md`
+- 架构、核心机制、适配器详解：`<skill-base>/references/architecture.md`
+- 某个出版商的选择器和踩坑记录：`<skill-base>/publisher/<name>.py` 顶部 docstring
+- 可调参数（Chromium 路径、端口、延迟、session 限制）：`<skill-base>/config.yaml`
