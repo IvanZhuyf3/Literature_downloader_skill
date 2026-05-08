@@ -6,3 +6,5 @@ debug/
 *.log
 .env
 .venv/
+AGENTS.md
+error_log.md
