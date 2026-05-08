@@ -8,7 +8,10 @@ hidden: true
 # 规则
 
 - 把当前 `SKILL.md` 所在目录视为 `<skill-base>`。所有本地资源（`references/`、`publisher/`、`config.yaml`）从这里解析，不依赖调用方工作目录。
-- Chromium 必须已启动（`--remote-debugging-port=9222`），且已登录机构账号。如果未启动，先提醒用户运行 `<skill-base>/start_browser.bat`，不要继续。
+- **Chromium 启动有两种方式**（main.py 会自动处理）：
+  - **已手动启动**（推荐，有机构登录状态）：用户用 `start_browser.bat` 或手动加 `--remote-debugging-port=9222` 启动，已登录机构账号。main.py 直接 CDP 连接。
+  - **自动启动**（fallback）：如果 main.py 连接失败，会自动调用 `launch_browser()` 启动 Chromium。但自动启动使用独立临时 profile，**没有机构登录状态**，访问需要订阅的论文会失败。
+  - 实际行为：main.py 先尝试 connect()，失败则自动 launch + 轮询重连（最多 15 秒）。加 `--launch-browser` 参数可显式要求启动（但若浏览器已在运行会拒绝）。
 - Elsevier 论文额外依赖 Foxit Reader（Print to PDF 虚拟打印机），下载 Elsevier 前确认已安装。
 - Python 依赖：`playwright`, `pyautogui`, `requests`, `pyyaml`, `rich`。首次使用运行 `<skill-base>/setup.bat`。
 - 所有下载命令都通过 `python "<skill-base>/main.py"` 执行。Windows 环境下用 `py -3` 或 `python`。
@@ -36,6 +39,7 @@ hidden: true
    ```bash
    set PYTHONIOENCODING=utf-8 && python "<skill-base>/main.py" "URL或DOI"
    ```
+   如果需要自动启动 Chromium：加 `--launch-browser`（注意：临时 profile 无登录状态）。
 2. **批量下载**：先准备 URL 列表文件（每行一个 URL 或 DOI），然后：
    ```bash
    set PYTHONIOENCODING=utf-8 && python "<skill-base>/main.py" --input urls.txt
