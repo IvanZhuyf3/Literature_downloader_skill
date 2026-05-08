@@ -2,14 +2,17 @@
 
 ## 项目概述
 
-学术论文自动下载工具。通过 Playwright CDP 连接用户已登录的 Chromium 浏览器，从 DOM 提取 PDF 链接，用页面上下文 `fetch()` 下载原始 PDF 字节，绕过出版商反爬检测。
+学术论文自动下载工具。通过 Playwright CDP 连接 Chromium 浏览器（可手动启动或自动启动），从 DOM 提取 PDF 链接，用页面上下文 `fetch()` 下载原始 PDF 字节，绕过出版商反爬检测。
 
 ## 架构
 
 ```
-用户手动启动 Chromium (--remote-debugging-port=9222，已登录机构账号)
+Chromium 启动（两种方式，main.py 自动处理）:
+  A) 用户手动启动 (--remote-debugging-port=9222，已登录机构账号) ← 推荐
+  B) main.py 自动启动 (临时 profile，无登录状态，访问需订阅的论文会失败)
     ↓
 main.py → ChromiumHelper.connect() → Playwright connect_over_cdp()
+    │  连接失败时自动 fallback: launch_browser() + 轮询重连 (最多 15s)
     ↓
 url_parser: 解析 URL/DOI → 识别出版商
     ↓
@@ -537,10 +540,15 @@ After each download, `browser_helper.cleanup_tabs(browser)` closes all tabs exce
 :: 首次
 setup.bat
 
-:: 使用（先确保 Chromium 关闭）
+:: 方式 A：手动启动 Chromium（推荐，有登录状态）
 start_browser.bat         :: 启动 Chromium (端口 9222)
-run.bat "DOI或URL"        :: 下载单篇
-run.bat --input urls.txt  :: 批量下载
+run.bat "DOI或URL"        :: 下载单篇（main.py 自动 CDP 连接）
+
+:: 方式 B：让 main.py 自动启动（临时 profile，无登录状态）
+run.bat --launch-browser "DOI或URL"
+
+:: 批量下载
+run.bat --input urls.txt
 ```
 
 全部 global install，无 venv。可在另一 Chromium 窗口正常浏览，互不影响。
