@@ -38,15 +38,23 @@ class ChromiumHelper:
         self._playwright = None
         self._browser = None
 
+    def _parse_cdp_port(self) -> str:
+        """Extract port number from cdp_url."""
+        import re
+        m = re.search(r":(\d+)", self.cdp_url)
+        return m.group(1) if m else "9222"
+
     def launch_browser(self) -> bool:
         """启动带调试端口的 Chromium 浏览器。
 
-        使用独立的临时 profile 启动，避免与用户正常 Chromium profile 冲突。
-        注意：临时 profile 没有登录状态，首次访问需要订阅的论文可能需要重新登录。
+        使用 config 中的 user_data_dir（保留登录状态）和 cdp_url 中的端口。
+        如果浏览器已在运行，先关闭再重启。
         """
         if not os.path.exists(self._browser_path):
             logger.error(f"Chromium not found at: {self._browser_path}")
             return False
+
+        port = self._parse_cdp_port()
 
         # 确保旧 Chromium 进程完全退出
         if self.is_browser_running():
@@ -57,19 +65,14 @@ class ChromiumHelper:
             )
             time.sleep(3)
 
-        # 使用独立临时 profile，避免与用户 Chromium profile 冲突
-        fallback_dir = os.path.join(
-            os.environ.get("TEMP", "/tmp"), "paper_at_home_chrome"
-        )
-
         cmd = [
             self._browser_path,
-            f"--remote-debugging-port=9222",
+            f"--remote-debugging-port={port}",
             "--remote-debugging-address=127.0.0.1",
-            f"--user-data-dir={fallback_dir}",
+            f"--user-data-dir={self.user_data_dir}",
         ]
 
-        logger.info(f"Launching Chromium with CDP on port 9222...")
+        logger.info(f"Launching Chromium with CDP on port {port}...")
         try:
             subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             # 等待 Chromium 启动
@@ -101,7 +104,7 @@ class ChromiumHelper:
         except Exception as e:
             logger.error(f"Failed to connect to Chromium: {e}")
             logger.error(
-                "Make sure Chromium is running with --remote-debugging-port=9222"
+                f"Make sure Chromium is running with --remote-debugging-port={self._parse_cdp_port()}"
             )
             # 清理失败的 playwright 实例，防止后续 connect 冲突
             if self._playwright:
