@@ -65,12 +65,14 @@ class OpticaAdapter(PublisherAdapter):
 
     def resolve_pdf_url(self, page, initial_pdf_url: str) -> Optional[str]:
         """
-        让 Chrome 走完 Optica 的 JS 挑战，拿到 pdfKey，构造直链。
+        让 Chrome 走完 Optica 的 JS 挑战，拿到直链 PDF URL。
 
-        重定向链：viewmedia.cfm →(JS挑战)→ view_article.cfm?pdfKey=XXX → directpdfaccess/XXX/name.pdf
+        已知的重定向链：
+          链路 A: viewmedia.cfm →(JS挑战)→ view_article.cfm?pdfKey=XXX → directpdfaccess/XXX/name.pdf
+          链路 B: viewmedia.cfm →(JS挑战)→ directpdfaccess/XXX/name.pdf（直接跳到 PDF）
 
-        Chrome 里 view_article.cfm → directpdfaccess 的跳转走 Chrome PDF viewer，
-        我们通过 page.url 看不到。所以直接从 view_article.cfm 的 pdfKey 构造 URL。
+        链路 A 时从 view_article.cfm 的 pdfKey 构造直链；
+        链路 B 时页面已经到了 directpdfaccess，直接提取 URL。
         """
         logger.info(f"Resolving Optica PDF URL through redirect chain...")
 
@@ -78,17 +80,34 @@ class OpticaAdapter(PublisherAdapter):
         try:
             page.goto(initial_pdf_url, timeout=60000)
         except Exception as e:
-            logger.debug(f"Navigation exception: {e}")
+            logger.debug(f"Navigation exception (may be normal for PDF redirect): {e}")
 
-        # 2. 等待重定向到 view_article.cfm（拿到 pdfKey）
-        # JS 挑战有时较慢，给足 60 秒
+        # 2. 等待重定向完成（两种链路）
+        #    链路 A: URL 变成 view_article.cfm?pdfKey=XXX
+        #    链路 B: URL 变成 directpdfaccess/...
         for i in range(60):
             current = page.url
+            # 链路 B: 直接到了 directpdfaccess
+            if "directpdfaccess" in current:
+                logger.info(f"Direct redirect to PDF: {current}")
+                return current
+            # 链路 A: 到了 view_article.cfm
             if "view_article.cfm" in current and "pdfKey=" in current:
                 break
             time.sleep(1)
         else:
-            logger.error(f"Never reached view_article.cfm, stuck at: {page.url}")
+            # 60 秒超时，最后再检查一次 directpdfaccess
+            current = page.url
+            if "directpdfaccess" in current:
+                logger.info(f"Final check found direct PDF: {current}")
+                return current
+            # 也检查新开标签页（PDF 可能在新 tab 打开）
+            for ctx in page.context.browser.contexts:
+                for p in ctx.pages:
+                    if "directpdfaccess" in p.url:
+                        logger.info(f"Found direct PDF in new tab: {p.url}")
+                        return p.url
+            logger.error(f"Never reached view_article.cfm or directpdfaccess, stuck at: {page.url}")
             return None
 
         # 3. 从 URL 提取 pdfKey
