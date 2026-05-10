@@ -328,7 +328,7 @@ def main():
     parser.add_argument("url", nargs="?", help="论文 URL 或 DOI")
     parser.add_argument("--input", "-i", help="包含 URL/DOI 列表的文件路径")
     parser.add_argument("--output", "-o", help="下载文件存放目录", default=None)
-    parser.add_argument("--config", "-c", help="配置文件路径", default="config.yaml")
+    parser.add_argument("--config", "-c", help="配置文件路径", default=None)
     parser.add_argument("--debug", action="store_true", help="启用调试模式")
     parser.add_argument(
         "--launch-browser", action="store_true",

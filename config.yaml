@@ -2,14 +2,14 @@
 
 chrome:
   # Supports any Chromium browser (Chrome, Edge, Brave, etc.)
-  cdp_url: "http://127.0.0.1:9222"
+  cdp_url: "http://127.0.0.1:19222"
   chrome_path: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
   user_data_dir: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data"
   # 启动后先打开此页面"暖场"，模拟正常浏览
   warmup_url: "https://en.wikipedia.org/wiki/Special:Random"
 
 download:
-  temp_dir: "C:\\Users\\IvanZhuyf\\Downloads\\temp"
+  temp_dir: "C:\\Users\\Yifan\\Downloads\\temp"
   # 单次下载超时（秒）
   timeout: 120
 
